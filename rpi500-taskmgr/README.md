@@ -9,7 +9,7 @@ A Windows-style Task Manager for the Raspberry Pi 500+ (16 GB, NVMe SSD, RGB key
 **One line (easiest).** Open a Terminal on the Pi, paste this and press Enter:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/CharlesPhillips3/Pi-Task-Manager-HotSpot/main/rpi500-taskmgr/get.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/hardwaremack-prog/Pi-Task-Manager-HotSpot/main/rpi500-taskmgr/get.sh | sudo bash
 sudo reboot
 ```
 

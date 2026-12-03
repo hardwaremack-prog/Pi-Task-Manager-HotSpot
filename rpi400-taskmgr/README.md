@@ -9,7 +9,7 @@ A Windows-style Task Manager for the Raspberry Pi 400 (Raspberry Pi OS Bookworm 
 **One line (easiest).** Open a Terminal on the Pi, paste this and press Enter:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/CharlesPhillips3/Pi-Task-Manager-HotSpot/main/rpi400-taskmgr/get.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/hardwaremack-prog/Pi-Task-Manager-HotSpot/main/rpi400-taskmgr/get.sh | sudo bash
 sudo reboot
 ```
 

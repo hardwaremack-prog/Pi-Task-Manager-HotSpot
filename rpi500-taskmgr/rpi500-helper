@@ -644,7 +644,7 @@ update)   # update start | run USER | status — update everything on the Pi
     UPD_LOG="${RPI500_UPDATE_LOG:-/var/log/rpi500-update.log}"      # readable by the app, so it can show progress
     UPD_STATE="${RPI500_UPDATE_STATE:-/run/rpi500-update.state}"    # running|done|failed  start-time  end-time  reboot(0/1)
     EDITION=rpi500
-    TM_REPO="${RPI500_TM_REPO:-https://github.com/CharlesPhillips3/Pi-Task-Manager-HotSpot/archive/HEAD.tar.gz}"
+    TM_REPO="${RPI500_TM_REPO:-https://github.com/hardwaremack-prog/Pi-Task-Manager-HotSpot/archive/HEAD.tar.gz}"
     SHELF_REPO="${RPI500_SHELF_REPO:-https://github.com/hardwaremack-prog/the-shelf/archive/HEAD.tar.gz}"
     upd_running() { read -r st _ 2>/dev/null < "$UPD_STATE" && [ "$st" = running ] && pgrep -f "rpi500-helper update run" >/dev/null; }
     case "${2:-status}" in

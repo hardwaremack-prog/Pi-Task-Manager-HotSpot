@@ -37,12 +37,12 @@ Use one edition per Pi. **Update everything** removes any other edition it finds
 
 RPi400 / Pi 4:
 ```
-curl -fsSL https://raw.githubusercontent.com/CharlesPhillips3/Pi-Task-Manager-HotSpot/main/rpi400-taskmgr/get.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/hardwaremack-prog/Pi-Task-Manager-HotSpot/main/rpi400-taskmgr/get.sh | sudo bash
 ```
 
 RPi500+ / Pi 500 / Pi 5:
 ```
-curl -fsSL https://raw.githubusercontent.com/CharlesPhillips3/Pi-Task-Manager-HotSpot/main/rpi500-taskmgr/get.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/hardwaremack-prog/Pi-Task-Manager-HotSpot/main/rpi500-taskmgr/get.sh | sudo bash
 ```
 
 Any edition, by hand: copy the folder for your Pi onto it, open a terminal in that folder, and run:

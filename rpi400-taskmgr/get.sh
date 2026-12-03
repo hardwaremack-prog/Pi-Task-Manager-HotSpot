@@ -1,12 +1,12 @@
 #!/bin/bash
 # RPi400 Task Manager: one-line install (or reinstall / update) straight from GitHub.
 # In a Terminal on the Pi:
-#   curl -fsSL https://raw.githubusercontent.com/CharlesPhillips3/Pi-Task-Manager-HotSpot/main/rpi400-taskmgr/get.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/hardwaremack-prog/Pi-Task-Manager-HotSpot/main/rpi400-taskmgr/get.sh | sudo bash
 # Install options work too, e.g.:  ... | sudo SKIP_AI=1 bash
 # Everything is inside main() so bash reads the whole script before running any of it.
 main() {
     set -e
-    local repo="CharlesPhillips3/Pi-Task-Manager-HotSpot" tmp web now diff
+    local repo="hardwaremack-prog/Pi-Task-Manager-HotSpot" tmp web now diff
     if [ "$(id -u)" -ne 0 ]; then
         echo "Please run it with sudo, like this:"
         echo "  curl -fsSL https://raw.githubusercontent.com/$repo/main/rpi400-taskmgr/get.sh | sudo bash"

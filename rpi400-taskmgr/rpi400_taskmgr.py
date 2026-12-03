@@ -50,7 +50,7 @@ except Exception:
 # ---------------------------------------------------------------- settings
 APP_NAME = "RPi400 Task Manager"
 VERSION = "1.0"
-GITHUB_REPO = "CharlesPhillips3/Pi-Task-Manager-HotSpot"
+GITHUB_REPO = "hardwaremack-prog/Pi-Task-Manager-HotSpot"
 GITHUB_PAGE = f"https://github.com/{GITHUB_REPO}/tree/main/rpi400-taskmgr"
 REMOTE_VERSION_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/rpi400-taskmgr/VERSION"
 INSTALL_CMD = f"curl -fsSL https://raw.githubusercontent.com/{GITHUB_REPO}/main/rpi400-taskmgr/get.sh | sudo bash"
