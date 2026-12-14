@@ -4,6 +4,35 @@
 
 A Windows-style Task Manager for the Raspberry Pi 500+ (16 GB, NVMe SSD, RGB keyboard), running Raspberry Pi OS Bookworm or newer, with extras for taking the Pi on the road.
 
+![Overview tab](../screenshots/rpi500-overview.png)
+
+![Tools tab](../screenshots/rpi500-tools.png)
+
+<details>
+<summary>More screenshots</summary>
+
+**Graphics test**
+
+![Graphics test](../screenshots/rpi500-graphics-test.png)
+
+**Who's connected**
+
+![Who's connected](../screenshots/rpi500-whos-connected.png)
+
+**Network**
+
+![Network tab](../screenshots/rpi500-network.png)
+
+**Processes**
+
+![Processes tab](../screenshots/rpi500-processes.png)
+
+**AI**
+
+![AI tab](../screenshots/rpi500-ai.png)
+
+</details>
+
 ## Install
 
 **One line (easiest).** Open a Terminal on the Pi, paste this and press Enter:

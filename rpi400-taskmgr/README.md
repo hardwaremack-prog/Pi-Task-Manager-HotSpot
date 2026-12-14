@@ -4,6 +4,35 @@
 
 A Windows-style Task Manager for the Raspberry Pi 400 (Raspberry Pi OS Bookworm or newer), with extras for taking the Pi on the road.
 
+![Overview tab](../screenshots/rpi400-overview.png)
+
+![Tools tab](../screenshots/rpi400-tools.png)
+
+<details>
+<summary>More screenshots</summary>
+
+**Graphics test**
+
+![Graphics test](../screenshots/rpi400-graphics-test.png)
+
+**Who's connected**
+
+![Who's connected](../screenshots/rpi400-whos-connected.png)
+
+**Network**
+
+![Network tab](../screenshots/rpi400-network.png)
+
+**Processes**
+
+![Processes tab](../screenshots/rpi400-processes.png)
+
+**AI**
+
+![AI tab](../screenshots/rpi400-ai.png)
+
+</details>
+
 ## Install
 
 **One line (easiest).** Open a Terminal on the Pi, paste this and press Enter:
