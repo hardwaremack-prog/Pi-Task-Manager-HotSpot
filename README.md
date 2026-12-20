@@ -4,8 +4,9 @@ A Windows-style Task Manager for the Raspberry Pi, with extras for taking a Pi o
 
 ![RPi500+ Task Manager, Tools tab](screenshots/rpi500-tools.png)
 
-## What's new (December 2026, version 2026.12.20.1)
+## What's new (December 2026, version 2026.12.20.2)
 
+- **Web servers tab** (F6): every web server running on the Pi, with a button to open it, turn it off, keep it off after restarts, or turn it on again. It's on the web page too.
 - **Extra voltage** (Pi 5 / 500 / 500+, optional): a box each for CPU Stage 2 and Stage 3, for a board that isn't quite stable there.
 - **NVMe SSD full speed** (Pi 500+ / Pi 5): one switch runs the SSD at PCIe Gen 3, about twice as fast. It's tested with one safe restart before it's kept, and there's a read-only speed test to see the difference.
 - **CPU overclock Stage 1 / 2 / 3** on every Pi, with a ◉ dot on the stage you've picked and an amber *restart to apply* until it's running.

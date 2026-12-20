@@ -1068,6 +1068,14 @@ def do_action(name, a):
             return None, "bad profile"
         return JOBS.start(f"Overclock → {dict((p, f) for p, _, f in OC_PRESETS)[prof]}",
                           lambda job: run_helper("oc", prof)), None
+    if name == "site-off":
+        port = a.get("port")
+        if not isinstance(port, int) or not 0 < port < 65536:
+            return None, "bad port"
+        return JOBS.start(f"Turn off the web server at port {port}",
+                          lambda job: run_helper("sites", "stop", str(port), "forever" if a.get("keep") else "")), None
+    if name == "site-on":
+        return JOBS.start("Turn the web server on", lambda job: run_helper("sites", "start", str(a.get("id", ""))[:200])), None
     if name == "oc-extra":
         st, on = a.get("stage"), bool(a.get("on"))
         if st not in (2, 3) or not _is_pi5():
@@ -1213,6 +1221,12 @@ class Handler(BaseHTTPRequestHandler):
         # -- password needed from here on
         if not self.authed():
             return self.send(403, {"error": "Log in first"})
+        if p == "/api/sites":
+            rc, out = run_helper("sites", "list", timeout=60)
+            try:
+                return self.send(200, json.loads(next(x for x in out.splitlines() if x.startswith("{"))))
+            except (ValueError, StopIteration):
+                return self.send(200, {"on": [], "off": [], "error": (out.splitlines() or ["no answer"])[-1][:200]})
         if p == "/api/update":
             return self.send(200, update_state())
         if p == "/api/visitors":

@@ -2354,7 +2354,7 @@ class App(tk.Tk):
         self._ai_models_seen = None
 
         self.status_var = tk.StringVar(
-            value="F1–F5 tabs · Ctrl+P who's connected · Ctrl+M clean memory · Ctrl+B Bluetooth rescue · "
+            value="F1–F6 tabs · Ctrl+P who's connected · Ctrl+M clean memory · Ctrl+B Bluetooth rescue · "
                   "Ctrl+H hotspot · Ctrl+U update · Ctrl+Q quit")
 
         self._build_header()
@@ -2369,7 +2369,7 @@ class App(tk.Tk):
         self.nb = ttk.Notebook(self)
         self.nb.pack(fill="both", expand=True, padx=8, pady=(0, 4))
         tabs = [("  Overview  ", self._build_overview), ("  Processes  ", self._build_processes),
-                ("  Network  ", self._build_network), ("  Tools  ", self._build_tools), ("  AI  ", self._build_ai)]
+                ("  Network  ", self._build_network), ("  Tools  ", self._build_tools), ("  AI  ", self._build_ai), ("  Web servers  ", self._build_sites)]
         for title, builder in tabs:
             f = ttk.Frame(self.nb)
             self.nb.add(f, text=title)
@@ -3165,7 +3165,7 @@ class App(tk.Tk):
 
     # ---------- keys
     def _bind_keys(self):
-        for i, key in enumerate(("F1", "F2", "F3", "F4", "F5")):
+        for i, key in enumerate(("F1", "F2", "F3", "F4", "F5", "F6")):
             self.bind_all(f"<{key}>", lambda e, i=i: self.nb.select(i))
             self.bind_all(f"<Alt-Key-{i + 1}>", lambda e, i=i: self.nb.select(i))
         self.bind_all("<Control-m>", lambda e: self._not_typing(e) and self.act_clean_memory())
@@ -3177,6 +3177,7 @@ class App(tk.Tk):
         self.bind_all("<Control-p>", lambda e: self._not_typing(e) and self.open_people())
         self.bind_all("<Control-f>", lambda e: (self.nb.select(1), self.filter_entry.focus_set()))
         self.bind_all("<Delete>", lambda e: self._on_tab_idx() == 1 and self._not_typing(e) and self._kill(False))
+        self.bind_all("<Delete>", lambda e: self._on_tab_idx() == 5 and self._not_typing(e) and self.act_site_off(), add="+")
         self.bind_all("<Shift-Delete>", lambda e: self._on_tab_idx() == 1 and self._not_typing(e) and self._kill(True))
         self.bind_all("<Escape>", lambda e: self.tree.focus_set() if e.widget is self.filter_entry else None)
 
@@ -3206,6 +3207,136 @@ class App(tk.Tk):
             if kids and not self.tree.selection():
                 self.tree.selection_set(kids[0])
                 self.tree.focus(kids[0])
+
+        elif self._on_tab_idx() == 5:
+            self._load_sites()
+            self.site_tree.focus_set()
+
+    # ---------- Web servers
+    def _build_sites(self, f):
+        self.sites, self._sites_busy = {}, False
+        top = tk.Frame(f, bg=C["bg"])
+        top.pack(fill="x", padx=6, pady=8)
+        self.site_count = tk.Label(top, text="Looking…", bg=C["bg"], fg=C["fg"], font=FONT_B)
+        self.site_count.pack(side="left")
+        self.site_off_btn = ttk.Button(top, text="⏹ Turn off (Del)", style="Danger.TButton", command=self.act_site_off)
+        self.site_off_btn.pack(side="right")
+        self.site_open_btn = ttk.Button(top, text="🌐 Open", command=self.act_site_open)
+        self.site_open_btn.pack(side="right", padx=6)
+        self.site_keep = tk.BooleanVar(value=False)
+        ttk.Checkbutton(top, text="Keep it off after a restart", variable=self.site_keep).pack(side="right", padx=8)
+        wrap = tk.Frame(f, bg=C["bg"])
+        wrap.pack(fill="both", expand=True, padx=6)
+        cols = [("name", "Web server", 270, "w"), ("port", "Port", 80, "center"), ("who", "Who can open it", 170, "w"),
+                ("prog", "Program", 230, "w"), ("mem", "Memory", 90, "e"), ("state", "State", 190, "w")]
+        t = self.site_tree = ttk.Treeview(wrap, columns=[c[0] for c in cols], show="headings", selectmode="browse")
+        for key, title, width, anchor in cols:
+            t.heading(key, text=title, anchor=anchor)
+            t.column(key, width=width, anchor=anchor, stretch=key in ("name", "prog"))
+        t.tag_configure("off", foreground=C["dim"])
+        sb = ttk.Scrollbar(wrap, orient="vertical", command=t.yview)
+        t.configure(yscrollcommand=sb.set)
+        t.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        t.bind("<<TreeviewSelect>>", lambda e: self._site_buttons())
+        t.bind("<Double-1>", lambda e: self.act_site_open())
+        t.bind("<Return>", lambda e: self.act_site_open())
+        tk.Label(f, text="Every program on this Pi that serves a web page. Turning one off doesn't delete anything, and the ones "
+                         "that are services stay listed here so you can turn them on again.", bg=C["bg"], fg=C["dim"], font=FONT_S,
+                 anchor="w", justify="left", wraplength=1040).pack(fill="x", padx=8, pady=(6, 8))
+        self._site_buttons()
+        self.after(4000, self._sites_tick)
+
+    def _sites_tick(self):
+        if self._on_tab_idx() == 5:
+            self._load_sites()
+        self.after(4000, self._sites_tick)
+
+    def _load_sites(self):
+        if self._sites_busy:
+            return
+        self._sites_busy = True
+
+        def work():
+            rc, out = run_helper("sites", "list", timeout=60)
+            try:
+                d = json.loads(next(x for x in out.splitlines() if x.startswith("{"))) if rc == 0 else None
+            except (ValueError, StopIteration):
+                d = None
+
+            def show():
+                self._sites_busy = False
+                if d is None:
+                    self.site_count.config(text="Couldn't look: " + (out.splitlines() or ["no answer"])[-1][:90])
+                else:
+                    self._show_sites(d)
+            self.after(0, show)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_sites(self, d):
+        t = self.site_tree
+        sel, y = t.selection(), t.yview()[0]
+        t.delete(*t.get_children())
+        self.sites = {}
+        for s in d["on"]:
+            iid = f"on{s['port']}"
+            self.sites[iid] = s
+            state = ("Part of the system" if s["locked"] else "On · starts with the Pi" if s["boot"] == "yes" else "On")
+            t.insert("", "end", iid=iid, values=(s["name"], s["port"], "Only this Pi" if s["local"] else "Your network",
+                                                 s["program"], fmt_bytes(s["mem"]) if s["mem"] else "—", state))
+        for s in d["off"]:
+            iid = "off" + s["id"]
+            self.sites[iid] = s
+            t.insert("", "end", iid=iid, tags=("off",), values=(s["name"], s["port"], "—", s["program"], "—",
+                                                                "Off" + (" · stays off" if s.get("boot_off") else "")))
+        if sel and t.exists(sel[0]):
+            t.selection_set(sel[0])
+            t.focus(sel[0])
+        t.yview_moveto(y)
+        n = len(d["on"])
+        self.site_count.config(text=f"{n} web server{'' if n == 1 else 's'} running" + (f" · {len(d['off'])} turned off" if d["off"] else ""))
+        self._site_buttons()
+
+    def _site(self):
+        sel = self.site_tree.selection()
+        return (sel[0], self.sites.get(sel[0])) if sel else ("", None)
+
+    def _site_buttons(self):
+        iid, s = self._site()
+        off = iid.startswith("off")
+        self.site_off_btn.config(text="▶ Turn on" if off else "⏹ Turn off (Del)", style="Accent.TButton" if off else "Danger.TButton",
+                                 state="normal" if s and not s.get("locked") else "disabled")
+        self.site_open_btn.config(state="normal" if s and not off else "disabled")
+
+    def act_site_open(self):
+        iid, s = self._site()
+        if s and not iid.startswith("off"):
+            subprocess.Popen(["xdg-open", f"http{'s' if s['tls'] else ''}://localhost:{s['port']}/"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def act_site_off(self):
+        iid, s = self._site()
+        if not s:
+            self.status("Pick a web server first (arrow keys or click).")
+            return
+        if s.get("locked"):
+            return
+        again = lambda rc: self._load_sites()   # noqa: E731
+        if iid.startswith("off"):
+            self.run_action(f"Turn on {s['name']}", lambda: run_helper("sites", "start", s["id"]), on_done=again)
+            return
+        keep = self.site_keep.get()
+        if s["kind"] in ("system", "user"):
+            more = ("It won't start with the Pi any more, until you turn it on again here." if keep else
+                    "It comes back when the Pi restarts." if s["boot"] == "yes" else "You can turn it on again here.")
+        elif s["kind"] == "container":
+            more = "You can turn it on again here."
+        else:
+            more = f"This closes the program “{s['program']}”. To use it again, open it the way you did before."
+        if s["self"]:
+            more = "That's this Task Manager's own page for phones and PCs. " + more
+        self.run_action(f"Turn off {s['name']}", lambda: run_helper("sites", "stop", str(s["port"]), "forever" if keep else ""),
+                        confirm=f"Turn off “{s['name']}” (port {s['port']})?\n\n{more}", on_done=again)
 
     # ---------- logging / actions
     def status(self, text):
