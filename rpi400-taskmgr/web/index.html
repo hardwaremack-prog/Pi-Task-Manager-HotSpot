@@ -238,6 +238,11 @@ dialog::backdrop{background:#000a}
       </div>
       <div class="muted">Overclock (applies after a reboot)</div>
       <div class="row" id="ocBtns" style="margin:4px 0 6px"></div>
+      <div class="row" id="ocExtra" style="margin:0 0 6px;display:none">
+        <span>Extra voltage (optional)</span>
+        <label class="switch"><input type="checkbox" data-ocx="2"><span class="trk"></span>Stage 2</label>
+        <label class="switch"><input type="checkbox" data-ocx="3"><span class="trk"></span>Stage 3</label>
+      </div>
       <div class="small">Current: <span id="ocNow"></span></div>
     </div>
     <div class="card">
@@ -489,6 +494,7 @@ function renderTools() {
     $$('input[name=gov]').forEach(r => r.checked = r.value === g);
   }
   $("#ocNow").textContent = S.oc || "—";
+  $$("#ocExtra [data-ocx]").forEach(b => { if (Date.now() - (b._t || 0) > 6000) b.checked = (S.oc_extra || []).includes(+b.dataset.ocx); });
   $$("#ocBtns [data-oc]").forEach(b => { const on = b.dataset.oc === S.oc_prof;   // ◉ = the chosen preset
     b.classList.toggle("acc", on); b.textContent = (on ? "◉ " : "○ ") + b.dataset.label; });
   const st = S.stability || {};
@@ -745,6 +751,14 @@ async function poll() {
   $("#huser").textContent = "👤 " + (INFO.user || "?");
   document.title = INFO.app || document.title;
   $("#ocBtns").innerHTML = (INFO.oc_presets || []).map(([p, t, f]) => `<button class="btn" data-oc="${p}" data-full="${esc(f)}" data-label="${esc(t)}">○ ${esc(t)}</button>`).join("");
+  if (INFO.pi5) $("#ocExtra").style.display = "";
+  $$("#ocExtra [data-ocx]").forEach(b => b.addEventListener("change", async () => {
+    const st = +b.dataset.ocx, on = b.checked; b._t = Date.now();
+    if (on && !confirm(`Give the chip a little more voltage at Stage ${st}? Try this if Stage ${st} freezes or fails the Stability test. The Pi runs warmer, so it needs good cooling and the proper power supply.`)) { b.checked = false; return; }
+    const j = await act("oc-extra", {stage:st, on}, `Extra voltage at Stage ${st}: ${on ? "ON" : "OFF"}`);
+    if (!j || j.rc !== 0) b.checked = !on;
+    else if (S.oc_prof === {2:"2800", 3:"3000"}[st] && confirm("Saved. Reboot now to apply it?")) act("reboot", {}, "Reboot");
+  }));
   let t = "overview"; try { t = localStorage.getItem("rz-tab") || t; } catch (e) {}
   showTab(t); poll();
   setInterval(poll, 2000);

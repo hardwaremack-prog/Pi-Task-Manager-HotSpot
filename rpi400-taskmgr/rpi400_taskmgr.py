@@ -323,6 +323,11 @@ def read_cpu_keep():
     return bool(re.search(r"^CPU_KEEP=performance$", read_file(LED_CONF), re.M))
 
 
+def read_oc_extra(stage):
+    """Is the optional extra voltage ticked for this CPU stage (2 or 3)?"""
+    return bool(re.search(rf"^OC_EXTRA_{stage}=1$", read_file(LED_CONF), re.M))
+
+
 # ---------------------------------------------------------------- NVMe SSD at full speed (PCIe Gen 3)
 # The helper's "nvme on" tests Gen 3 for one restart (tryboot) and keeps it only if the SSD works without errors.
 SYSFS = "/sys"
@@ -2319,7 +2324,8 @@ class App(tk.Tk):
         super().__init__()
         load_ap_settings()
         self.title(APP_NAME)
-        self.geometry("1200x760" if self.winfo_screenwidth() >= 1300 else "1100x760")
+        tall = 790 if IS_PI5 and self.winfo_screenheight() >= 880 else 760   # (room for the extra voltage boxes)
+        self.geometry(f"{1200 if self.winfo_screenwidth() >= 1300 else 1100}x{tall}")
         self.minsize(920, 640)
         self.configure(bg=C["bg"])
         self._style()
@@ -2798,6 +2804,15 @@ class App(tk.Tk):
                                             command=lambda pr=prof, t=full: self.act_overclock(pr, t))
             self.oc_btns[prof].grid(row=0, column=i, sticky="ew", padx=(0, 4 if i < len(OC_PRESETS) - 1 else 0))
             ocr.columnconfigure(i, weight=1, uniform="oc")
+        self.extra_vars, self._extra_touched = {}, 0.0
+        if IS_PI5:   # a Pi 4 / 400 already gets as much as it should
+            xr = tk.Frame(p, bg=C["panel"])
+            xr.pack(fill="x", padx=10, pady=(4, 0))
+            tk.Label(xr, text="Extra voltage (optional):", bg=C["panel"], fg=C["dim"], font=FONT_S).pack(side="left")
+            for st in (2, 3):
+                self.extra_vars[st] = tk.BooleanVar(value=read_oc_extra(st))
+                ttk.Checkbutton(xr, text=f"Stage {st}", variable=self.extra_vars[st],
+                                command=lambda s=st: self.act_oc_extra(s)).pack(side="left", padx=(8, 0))
         self.t_oc = tk.Label(p, text="", bg=C["panel"], fg=C["fg"], font=FONT_S, anchor="w")
         self.t_oc.pack(fill="x", padx=10, pady=(4, 2))
         prow = tk.Frame(p, bg=C["panel"])
@@ -3509,6 +3524,24 @@ class App(tk.Tk):
 
         self.run_action(f"Overclock → {text}", lambda: run_helper("oc", prof), confirm=msg, on_done=done)
 
+    def act_oc_extra(self, st):
+        on = self.extra_vars[st].get()
+        self._extra_touched = time.time()
+        in_use = OC_STAGE.get(read_oc_prof()) == st
+        if on and not messagebox.askyesno(
+                APP_NAME, f"Give the chip a little more voltage at Stage {st}?\n\nTry this if Stage {st} freezes or fails the "
+                          "Stability test. The Pi runs warmer, so it needs a fan or good cooling and the proper power supply. "
+                          "It can't help every board: the firmware won't go above 1.0 V.", parent=self):
+            self.extra_vars[st].set(False)
+            return
+
+        def done(rc):
+            self.extra_vars[st].set(read_oc_extra(st))
+            if rc == 0 and in_use and messagebox.askyesno(APP_NAME, "Saved. Reboot now to apply it?", parent=self):
+                run_helper("reboot")
+        self.run_action(f"Extra voltage at Stage {st}: " + ("ON" if on else "OFF"),
+                        lambda: run_helper("oc-extra", str(st), "on" if on else "off"), on_done=done)
+
     def act_band(self, five):
         sd = self.slow.get()
         name = "5 GHz" if five else "2.4 GHz"
@@ -4008,6 +4041,9 @@ class App(tk.Tk):
             gov = "ondemand"  # both count as "Balanced"
         if gov and time.time() - self._gov_touched > 6 and self.gov_var.get() != gov:
             self.gov_var.set(gov)
+        for st, var in self.extra_vars.items():
+            if time.time() - self._extra_touched > 6 and var.get() != read_oc_extra(st):
+                var.set(read_oc_extra(st))
         if time.time() - self._keep_touched > 6 and self.keep_var.get() != read_cpu_keep():
             self.keep_var.set(read_cpu_keep())
         self._update_nvme(sd)

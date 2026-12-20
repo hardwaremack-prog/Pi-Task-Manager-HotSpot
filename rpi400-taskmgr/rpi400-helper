@@ -25,6 +25,15 @@ is_pi5() { dt_read compatible 2>/dev/null | grep -q bcm2712; }   # Pi 5 / 500 / 
 volt_key() { if is_pi5; then echo over_voltage_delta; else echo over_voltage; fi; }
 oc_stage_prof() { if is_pi5; then set -- "$1" 2600 2800 3000; else set -- "$1" 1900 2000 2147; fi; eval echo "\${$(( $1 + 1 ))}"; }
 cpu_volt() { case "$1" in 1900) echo 4 ;; 2000) echo 6 ;; 2147) echo 8 ;; 2600) echo 20000 ;; 2800) echo 50000 ;; 3000) echo 60000 ;; *) echo 0 ;; esac; }
+# Extra voltage (optional, Pi 5-class boards only): a little more at Stage 2 / 3, for a board that isn't quite stable there.
+extra_on() { grep -qs "^OC_EXTRA_$1=1" "$CONF"; }
+oc_volt() { if is_pi5 && [ "$1" = 2800 ] && extra_on 2; then echo 65000
+            elif is_pi5 && [ "$1" = 3000 ] && extra_on 3; then echo 75000; else cpu_volt "$1"; fi; }
+oc_fix_volt() {   # oc_fix_volt GRAPHICS_VOLTS — the overclock block's voltage: the higher of the two needs
+    local cur v; cur=$(sed -n "/^${OC_BEGIN}\$/,/^${OC_END}\$/ s/^arm_freq=\([0-9]*\).*/\1/p" "$CFG" | head -1)
+    [ -n "$cur" ] || return 0
+    v=$(oc_volt "$cur"); [ "$1" -gt "$v" ] && v=$1
+    sed -i "/^${OC_BEGIN}\$/,/^${OC_END}\$/ s/^$(volt_key)=.*/$(volt_key)=$v/" "$CFG"; }
 gpu_volt() { if is_pi5; then case "$1" in 2) echo 20000 ;; 3) echo 30000 ;; *) echo 0 ;; esac
              else case "$1" in 2) echo 4 ;; 3) echo 6 ;; *) echo 0 ;; esac; fi; }
 gpu_block_volt() {   # voltage the current graphics boost block asks for (0 if none)
@@ -517,7 +526,7 @@ oc)
     if [ "$prof" != stock ]; then
         # The overclock block comes after the graphics boost block, so its voltage is the one the Pi uses:
         # take whichever is higher, what this CPU speed needs or what the graphics boost needs.
-        v=$(cpu_volt "$prof"); g=$(gpu_block_volt); [ "$g" -gt "$v" ] && v=$g
+        v=$(oc_volt "$prof"); g=$(gpu_block_volt); [ "$g" -gt "$v" ] && v=$g
         { printf '%s\n[all]\narm_freq=%s\n%s=%s\n' "$OC_BEGIN" "$prof" "$(volt_key)" "$v"
           [ "$prof" = 2147 ] && echo "gpu_freq=750"
           printf '%s\n' "$OC_END"; } >> "$CFG"
@@ -561,10 +570,19 @@ gpu-boost)
         echo "Graphics boost off (normal $g_off MHz). Reboot to apply."
     fi
     # keep the CPU overclock's voltage (which the Pi uses, being later in the file) at the higher of the two needs
-    cur=$(sed -n "/^${OC_BEGIN}\$/,/^${OC_END}\$/ s/^arm_freq=\([0-9]*\).*/\1/p" "$CFG" | head -1)
-    if [ -n "$cur" ]; then
-        v=$(cpu_volt "$cur"); [ "$gv" -gt "$v" ] && v=$gv
-        sed -i "/^${OC_BEGIN}\$/,/^${OC_END}\$/ s/^$(volt_key)=.*/$(volt_key)=$v/" "$CFG"
+    oc_fix_volt "$gv"
+    ;;
+
+oc-extra)   # oc-extra 2|3 on|off — a little more voltage whenever that CPU stage is used (Pi 5-class boards)
+    st="${2:-}"; sw="${3:-}"
+    case "$st:$sw" in 2:on|2:off|3:on|3:off) ;; *) echo "usage: rpi400-helper oc-extra 2|3 on|off"; exit 2 ;; esac
+    is_pi5 || { echo "Extra voltage is for the Pi 5, 500 and 500+. The Pi 4 and 400 already use as much as they should."; exit 2; }
+    if [ "$sw" = on ]; then set_conf "OC_EXTRA_$st" 1; else set_conf "OC_EXTRA_$st" 0; fi
+    if grep -qxF "$OC_BEGIN" "$CFG" && sed -n "/^${OC_BEGIN}\$/,/^${OC_END}\$/p" "$CFG" | grep -qx "arm_freq=$(oc_stage_prof "$st")"; then
+        cp "$CFG" "$CFG.taskmgr-backup"; oc_fix_volt "$(gpu_block_volt)"
+        echo "Extra voltage at Stage $st is $sw. Reboot to apply."
+    else
+        echo "Extra voltage at Stage $st is $sw. It's used when the CPU is set to Stage $st."
     fi
     ;;
 

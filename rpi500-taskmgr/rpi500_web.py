@@ -896,6 +896,7 @@ class Poller(threading.Thread):
         d["governor"] = read_file("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
         d["oc"] = read_oc()
         d["oc_prof"] = read_oc_prof()
+        d["oc_extra"] = [s for s in (2, 3) if re.search(rf"^OC_EXTRA_{s}=1$", read_file(CONF), re.M)]
         d["nvme"] = nvme_card()
 
         cur = psutil.net_io_counters(pernic=True)
@@ -963,7 +964,7 @@ def board_info():
             osname = line.split("=", 1)[1].strip('"')
     return {"model": model, "os": osname, "host": socket.gethostname(), "ncpu": psutil.cpu_count() or 1,
             "app": APP_NAME, "version": VERSION, "ssid": AP_SSID, "pass": AP_PASS, "ap_ip": AP_IP,
-            "shelf": SHELF_URL, "port": PORT, "oc_presets": OC_PRESETS, "user": current_user()}
+            "shelf": SHELF_URL, "port": PORT, "oc_presets": OC_PRESETS, "pi5": _is_pi5(), "user": current_user()}
 
 
 def qr_svg(text):
@@ -1067,6 +1068,12 @@ def do_action(name, a):
             return None, "bad profile"
         return JOBS.start(f"Overclock → {dict((p, f) for p, _, f in OC_PRESETS)[prof]}",
                           lambda job: run_helper("oc", prof)), None
+    if name == "oc-extra":
+        st, on = a.get("stage"), bool(a.get("on"))
+        if st not in (2, 3) or not _is_pi5():
+            return None, "bad stage"
+        return JOBS.start(f"Extra voltage at Stage {st}: {'ON' if on else 'OFF'}",
+                          lambda job: run_helper("oc-extra", str(st), "on" if on else "off")), None
     if name in ("nvme-on", "nvme-off", "nvme-test"):
         label = {"nvme-on": "NVMe full speed: on", "nvme-off": "NVMe full speed: off",
                  "nvme-test": "SSD speed test (reads 2 GB, writes nothing)"}[name]
